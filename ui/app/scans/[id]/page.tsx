@@ -227,6 +227,10 @@ function ScanDetailView({ id }: { id: string }) {
     return () => ws.close();
   }, [scan, id, refreshDetail]);
 
+  // Must be called before any early returns so the hook order is stable
+  // across renders (rules of hooks).
+  const elapsed = useDerivedElapsed(state);
+
   if (initError) {
     return (
       <>
@@ -258,8 +262,6 @@ function ScanDetailView({ id }: { id: string }) {
     (scan.report?.repository as { owner?: string } | undefined)?.owner ?? "";
   const repoUrl = state.repoUrl ?? "";
   const displayName = repoOwner && repoName ? `${repoOwner}/${repoName}` : repoUrl;
-
-  const elapsed = useDerivedElapsed(state);
 
   return (
     <>
