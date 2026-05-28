@@ -148,12 +148,12 @@ async def run_scan_background(scan_id: str, repo_url: str, options: dict[str, An
     # the existing Pydantic settings singleton).
     _apply_option_overrides(options)
 
-    from pipeline.orchestrator import PipelineOrchestrator
-
     emitter = WebsocketEmitter(tracker)
-    orchestrator = PipelineOrchestrator(emitter=emitter)
 
     try:
+        from pipeline.orchestrator import PipelineOrchestrator
+
+        orchestrator = PipelineOrchestrator(emitter=emitter)
         report = await orchestrator.run(repo_url)
     except Exception as exc:  # noqa: BLE001
         logger.exception("scan %s failed", scan_id)
