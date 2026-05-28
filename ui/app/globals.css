@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  background: #020617;
+  color: #f1f5f9;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Pulse glow used for "actively running" agent dots */
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  50%      { opacity: .85; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+.pulse-dot {
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+
+/* Indeterminate progress bar shimmer */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0) 0%, rgba(56, 189, 248, .35) 50%, rgba(56, 189, 248, 0) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
