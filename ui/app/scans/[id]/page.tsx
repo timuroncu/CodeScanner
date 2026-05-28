@@ -386,11 +386,13 @@ function DoneView({ report, state }: { report: Record<string, unknown>; state: S
     return m;
   }, [verifications]);
 
-  const [filter, setFilter] = useState<"all" | "true" | "fixed">("all");
+  const [filter, setFilter] = useState<"all" | "true" | "uncertain" | "fixed">("all");
 
   const filtered = vulns.filter((v) => {
     if (filter === "all") return true;
-    if (filter === "true") return v.status !== "FALSE_POSITIVE";
+    if (filter === "true")
+      return v.status !== "FALSE_POSITIVE" && v.status !== "UNCERTAIN";
+    if (filter === "uncertain") return v.status === "UNCERTAIN";
     if (filter === "fixed") return v.status === "VERIFIED" || v.status === "FIXED";
     return true;
   });
@@ -452,6 +454,12 @@ function DoneView({ report, state }: { report: Record<string, unknown>; state: S
             </FilterBtn>
             <FilterBtn active={filter === "true"} onClick={() => setFilter("true")}>
               True positives
+            </FilterBtn>
+            <FilterBtn
+              active={filter === "uncertain"}
+              onClick={() => setFilter("uncertain")}
+            >
+              Uncertain
             </FilterBtn>
             <FilterBtn active={filter === "fixed"} onClick={() => setFilter("fixed")}>
               Fixed

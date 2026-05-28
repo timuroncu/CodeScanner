@@ -131,16 +131,27 @@ class TriageStage:
                         consensus_res = await self.consensus_engine.evaluate_vulnerability(
                             finding_dict, code_ctx, on_agent_done=_on_agent_done
                         )
-                        
-                        # Interpret the verdict
-                        status = VulnerabilityStatus.OPEN
+
+                        # Interpret the verdict. A finding becomes UNCERTAIN
+                        # when either the consensus is genuinely uncertain or
+                        # the combined confidence falls below the configured
+                        # threshold; UNCERTAIN findings are skipped by fix
+                        # generation and excluded from the risk score.
                         if consensus_res.final_verdict == VerdictType.FALSE_POSITIVE:
                             status = VulnerabilityStatus.FALSE_POSITIVE
-                            
-                        # Apply confidence threshold filter for true positives
-                        if consensus_res.final_verdict == VerdictType.TRUE_POSITIVE and consensus_res.combined_confidence < self.settings.CONFIDENCE_THRESHOLD:
-                            logger.info(f"Finding {finding.check_id} at {finding.path}:{finding.start_line} resolved as True Positive but confidence {consensus_res.combined_confidence}% is below threshold {self.settings.CONFIDENCE_THRESHOLD}%. Demoting status.")
-                            # We keep it as uncertain
+                        elif consensus_res.final_verdict == VerdictType.UNCERTAIN:
+                            status = VulnerabilityStatus.UNCERTAIN
+                        elif (
+                            consensus_res.final_verdict == VerdictType.TRUE_POSITIVE
+                            and consensus_res.combined_confidence < self.settings.CONFIDENCE_THRESHOLD
+                        ):
+                            logger.info(
+                                f"Finding {finding.check_id} at {finding.path}:{finding.start_line} "
+                                f"resolved as True Positive but confidence {consensus_res.combined_confidence}% "
+                                f"is below threshold {self.settings.CONFIDENCE_THRESHOLD}%. Demoting to UNCERTAIN."
+                            )
+                            status = VulnerabilityStatus.UNCERTAIN
+                        else:
                             status = VulnerabilityStatus.OPEN
                             
                         vuln = Vulnerability(
@@ -172,8 +183,12 @@ class TriageStage:
             
         # Log summary
         true_pos = sum(1 for v in results if v and v["status"] == VulnerabilityStatus.OPEN)
+        uncertain = sum(1 for v in results if v and v["status"] == VulnerabilityStatus.UNCERTAIN)
         false_pos = sum(1 for v in results if v and v["status"] == VulnerabilityStatus.FALSE_POSITIVE)
-        logger.info(f"AI Triage completed: {true_pos} True Positives, {false_pos} False Positives detected.")
+        logger.info(
+            f"AI Triage completed: {true_pos} True Positives, "
+            f"{uncertain} Uncertain, {false_pos} False Positives detected."
+        )
 
         # Emit per-agent completion with their counts (some agents may have hit fewer
         # findings if they raised exceptions; we report what we actually counted).

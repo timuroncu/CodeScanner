@@ -105,7 +105,10 @@ class ReportingStage:
             # Map status
             status_text = "OPEN"
             status_style = "bold yellow"
-            if status == VulnerabilityStatus.FALSE_POSITIVE:
+            if status == VulnerabilityStatus.UNCERTAIN:
+                status_text = "UNCERTAIN"
+                status_style = "dim yellow"
+            elif status == VulnerabilityStatus.FALSE_POSITIVE:
                 status_text = "FALSE POSITIVE"
                 status_style = "dim green"
             elif status == VulnerabilityStatus.FIXED:
@@ -208,7 +211,9 @@ class ReportingStage:
                 
                 # Format status
                 status_str = "OPEN"
-                if v.get("status") == VulnerabilityStatus.FALSE_POSITIVE:
+                if v.get("status") == VulnerabilityStatus.UNCERTAIN:
+                    status_str = "UNCERTAIN"
+                elif v.get("status") == VulnerabilityStatus.FALSE_POSITIVE:
                     status_str = "FALSE POSITIVE"
                 elif v.get("status") == VulnerabilityStatus.FIXED:
                     status_str = "FIXED"

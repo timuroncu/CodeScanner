@@ -184,21 +184,27 @@ class PipelineOrchestrator:
         # Compile Scan Summary Statistics
         duration = time.time() - start_time
         total_findings = len(findings)
-        
-        true_positives = sum(1 for v in vulnerabilities if v.get("status") in (VulnerabilityStatus.OPEN, VulnerabilityStatus.VERIFIED, VulnerabilityStatus.REGRESSION))
+
+        true_positives = sum(
+            1 for v in vulnerabilities
+            if v.get("status") in (VulnerabilityStatus.OPEN, VulnerabilityStatus.VERIFIED, VulnerabilityStatus.REGRESSION)
+        )
         false_positives = sum(1 for v in vulnerabilities if v.get("status") == VulnerabilityStatus.FALSE_POSITIVE)
-        uncertain = sum(1 for v in vulnerabilities if v.get("status") == VulnerabilityStatus.OPEN and v.get("confidence", 0) < self.settings.CONFIDENCE_THRESHOLD)
-        
+        uncertain = sum(1 for v in vulnerabilities if v.get("status") == VulnerabilityStatus.UNCERTAIN)
+
         fixes_gen = len(fixes)
         fixes_ver = sum(1 for vr in verification_results if vr.get("semgrep_rerun_passed"))
         fixes_fail = sum(1 for vr in verification_results if not vr.get("semgrep_rerun_passed"))
-        
-        # Calculate Risk Score: Logarithmic / Weighted based on severity of true positives
+
+        # Calculate Risk Score: weighted by severity of confirmed true positives.
+        # UNCERTAIN and FALSE_POSITIVE findings are excluded so the score
+        # reflects only what the consensus engine is confident about.
         # CRITICAL = 4 points, HIGH = 3, MEDIUM = 2, LOW = 1, INFO = 0
         severity_points = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
+        EXCLUDE_FROM_RISK = {VulnerabilityStatus.FALSE_POSITIVE, VulnerabilityStatus.UNCERTAIN}
         total_points = 0
         for v in vulnerabilities:
-            if v.get("status") != VulnerabilityStatus.FALSE_POSITIVE:
+            if v.get("status") not in EXCLUDE_FROM_RISK:
                 sev = v.get("severity_level", "MEDIUM")
                 total_points += severity_points.get(sev, 2)
                 
