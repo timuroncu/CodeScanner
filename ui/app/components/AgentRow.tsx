@@ -1,18 +1,21 @@
 "use client";
 
+import { Bot, Check } from "lucide-react";
 import { AgentState } from "@/lib/api";
 
 const LABELS: Record<string, string> = {
   openai: "OpenAI",
-  claude: "Anthropic Claude",
+  claude: "Anthropic",
   openrouter: "OpenRouter",
 };
 
-const ACCENTS: Record<string, string> = {
-  openai: "text-emerald-300",
-  claude: "text-violet-300",
-  openrouter: "text-amber-300",
+const ACCENTS: Record<string, { text: string; bar: string; dot: string }> = {
+  openai:     { text: "text-emerald-300", bar: "bg-emerald-500", dot: "bg-emerald-400" },
+  claude:     { text: "text-violet-300",  bar: "bg-violet-500",  dot: "bg-violet-400" },
+  openrouter: { text: "text-yellow-300",  bar: "bg-yellow-400",  dot: "bg-yellow-400" },
 };
+
+const FALLBACK = { text: "text-zinc-300", bar: "bg-zinc-500", dot: "bg-zinc-400" };
 
 export default function AgentRow({
   agent,
@@ -22,23 +25,21 @@ export default function AgentRow({
   compact?: boolean;
 }) {
   const label = LABELS[agent.name] ?? agent.name;
-  const accent = ACCENTS[agent.name] ?? "text-sky-300";
+  const accent = ACCENTS[agent.name] ?? FALLBACK;
   const pct =
     agent.total > 0 ? Math.min(100, Math.round((agent.current / agent.total) * 100)) : 0;
   const isDone = agent.status === "done";
 
   if (compact) {
     return (
-      <li className="flex items-center justify-between text-xs">
+      <li className="flex items-center justify-between text-xs font-mono">
         <span className="flex items-center gap-2">
-          <span className="text-emerald-400">✓</span>
-          <span className="text-slate-400">{label}</span>
-          {agent.model && (
-            <span className="font-mono text-slate-600">· {agent.model}</span>
-          )}
+          <Check className="w-3 h-3 text-emerald-400" strokeWidth={3} />
+          <span className="text-zinc-400">{label}</span>
+          {agent.model && <span className="text-zinc-600">· {agent.model}</span>}
         </span>
-        <span className="text-slate-500 font-mono">
-          {agent.current}/{agent.total} processed
+        <span className="text-zinc-500">
+          {agent.current}/{agent.total}
         </span>
       </li>
     );
@@ -46,27 +47,26 @@ export default function AgentRow({
 
   return (
     <li>
-      <div className="flex items-center justify-between text-xs mb-1.5">
+      <div className="flex items-center justify-between text-xs mb-1.5 font-mono">
         <span className="flex items-center gap-2">
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              isDone ? "bg-emerald-400" : "bg-emerald-400 pulse-dot"
-            }`}
-          />
-          <span className={`font-medium ${accent}`}>{label}</span>
-          {agent.model && (
-            <span className="font-mono text-slate-500">· {agent.model}</span>
+          {isDone ? (
+            <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={3} />
+          ) : (
+            <span className={`w-2 h-2 rounded-full ${accent.dot} pulse-dot`} />
           )}
+          <Bot className={`w-3.5 h-3.5 ${accent.text}`} />
+          <span className={`font-semibold ${accent.text}`}>{label}</span>
+          {agent.model && <span className="text-zinc-600">· {agent.model}</span>}
         </span>
-        <span className="font-mono text-slate-400">
+        <span className="text-zinc-400">
           {agent.current}/{agent.total}
-          {agent.total > 0 && <span className="ml-2 text-slate-600">{pct}%</span>}
+          {agent.total > 0 && <span className="ml-2 text-zinc-600">{pct}%</span>}
         </span>
       </div>
-      <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div className="h-1.5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
         <div
           className={`h-full rounded-full transition-all duration-300 ${
-            isDone ? "bg-emerald-500" : "bg-sky-500"
+            isDone ? "bg-emerald-500" : accent.bar
           }`}
           style={{ width: `${pct}%` }}
         />

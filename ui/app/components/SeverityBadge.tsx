@@ -1,16 +1,18 @@
 const STYLES: Record<string, string> = {
-  CRITICAL: "bg-rose-500/20 text-rose-200 border-rose-500/40",
-  HIGH:     "bg-orange-500/20 text-orange-200 border-orange-500/40",
-  MEDIUM:   "bg-amber-500/20 text-amber-200 border-amber-500/40",
-  LOW:      "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
-  INFO:     "bg-sky-500/20 text-sky-200 border-sky-500/40",
+  CRITICAL: "bg-red-500/15 text-red-300 border-red-500/50",
+  HIGH:     "bg-orange-500/15 text-orange-300 border-orange-500/50",
+  MEDIUM:   "bg-yellow-500/15 text-yellow-300 border-yellow-500/50",
+  LOW:      "bg-emerald-500/15 text-emerald-300 border-emerald-500/50",
+  INFO:     "bg-cyan-500/15 text-cyan-300 border-cyan-500/50",
 };
 
 export default function SeverityBadge({ severity }: { severity: string }) {
-  const cls = STYLES[severity.toUpperCase()] ?? "bg-slate-700 text-slate-300";
+  const cls = STYLES[severity.toUpperCase()] ?? "bg-zinc-700 text-zinc-300 border-zinc-600";
   return (
-    <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider border ${cls}`}>
-      {severity}
+    <span
+      className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold font-mono tracking-wider border ${cls}`}
+    >
+      {severity.toUpperCase()}
     </span>
   );
 }

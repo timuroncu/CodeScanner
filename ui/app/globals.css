@@ -7,27 +7,39 @@
 
 html,
 body {
-  background: #020617;
-  color: #f1f5f9;
+  background: #000000;
+  color: #fafafa;
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-/* Pulse glow used for "actively running" agent dots */
-@keyframes pulse-soft {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-  50%      { opacity: .85; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-}
-.pulse-dot {
-  animation: pulse-soft 1.6s ease-in-out infinite;
+/* Subtle grid background for cyber-terminal feel */
+body {
+  background-image:
+    linear-gradient(rgba(250, 204, 21, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(250, 204, 21, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 0 0;
 }
 
-/* Indeterminate progress bar shimmer */
-@keyframes shimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+/* Pulsing yellow halo used on actively-running indicators */
+@keyframes pulse-yellow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.6); opacity: 1; }
+  50%      { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); opacity: 0.85; }
 }
-.shimmer {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0) 0%, rgba(56, 189, 248, .35) 50%, rgba(56, 189, 248, 0) 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+.pulse-dot {
+  animation: pulse-yellow 1.5s ease-in-out infinite;
+}
+
+/* Slow spin for status icons */
+@keyframes slow-spin {
+  to { transform: rotate(360deg); }
+}
+.slow-spin {
+  animation: slow-spin 2.4s linear infinite;
+}
+
+/* Selection in brand yellow */
+::selection {
+  background: rgba(250, 204, 21, 0.35);
+  color: #fafafa;
 }

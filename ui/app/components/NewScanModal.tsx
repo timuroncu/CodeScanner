@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GitBranch, Loader2, Play, X } from "lucide-react";
 import { createScan } from "@/lib/api";
 
 export default function NewScanModal({
@@ -41,33 +42,47 @@ export default function NewScanModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
       onClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
-        className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-lg p-6 shadow-2xl"
+        className="bg-zinc-950 border border-yellow-500/40 rounded-xl w-full max-w-lg p-6 shadow-2xl shadow-yellow-500/10 relative"
       >
-        <h2 className="text-lg font-semibold mb-1">Start a new scan</h2>
-        <p className="text-sm text-slate-400 mb-5">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-200 transition-colors"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        <h2 className="text-lg font-bold font-mono text-yellow-400 mb-1 tracking-wider">
+          NEW_SCAN
+        </h2>
+        <p className="text-sm text-zinc-400 mb-5">
           Provide a public GitHub repository URL. The pipeline will clone, scan,
           and triage findings.
         </p>
 
         <label className="block">
-          <span className="block text-xs font-medium text-slate-400 mb-1.5">
-            GitHub repository URL
+          <span className="block text-[10px] font-bold text-zinc-500 mb-1.5 font-mono tracking-widest uppercase">
+            REPOSITORY_URL
           </span>
-          <input
-            type="url"
-            required
-            autoFocus
-            placeholder="https://github.com/owner/repo"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            className="w-full px-3 py-2 rounded-md bg-slate-950 border border-slate-700 text-sm font-mono focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
-          />
+          <div className="relative">
+            <GitBranch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <input
+              type="url"
+              required
+              autoFocus
+              placeholder="https://github.com/owner/repo"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              className="w-full pl-10 pr-3 py-2 rounded-md bg-black border border-zinc-800 text-sm font-mono focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500"
+            />
+          </div>
         </label>
 
         <div className="mt-5 space-y-3">
@@ -76,24 +91,26 @@ export default function NewScanModal({
               type="checkbox"
               checked={autoFix}
               onChange={(e) => setAutoFix(e.target.checked)}
-              className="w-4 h-4 accent-sky-500"
+              className="w-4 h-4 accent-yellow-400"
             />
-            <span className="text-sm">Generate auto-fixes for true positives</span>
+            <span className="text-sm font-mono">
+              Generate auto-fixes for true positives
+            </span>
           </label>
           <label className="flex items-center gap-2.5 cursor-pointer">
             <input
               type="checkbox"
               checked={verification}
               onChange={(e) => setVerification(e.target.checked)}
-              className="w-4 h-4 accent-sky-500"
+              className="w-4 h-4 accent-yellow-400"
             />
-            <span className="text-sm">Verify fixes by re-scanning</span>
+            <span className="text-sm font-mono">Verify fixes by re-scanning</span>
           </label>
 
           <label className="block">
             <div className="flex items-baseline justify-between mb-1">
-              <span className="text-sm">Confidence threshold</span>
-              <span className="text-xs font-mono text-slate-400">{confidence}%</span>
+              <span className="text-sm font-mono">Confidence threshold</span>
+              <span className="text-xs font-mono text-yellow-400">{confidence}%</span>
             </div>
             <input
               type="range"
@@ -102,13 +119,13 @@ export default function NewScanModal({
               step={5}
               value={confidence}
               onChange={(e) => setConfidence(Number(e.target.value))}
-              className="w-full accent-sky-500"
+              className="w-full accent-yellow-400"
             />
           </label>
         </div>
 
         {error && (
-          <div className="mt-4 px-3 py-2 rounded bg-rose-950/50 border border-rose-900 text-sm text-rose-300">
+          <div className="mt-4 px-3 py-2 rounded bg-red-950/50 border border-red-900 text-sm text-red-300 font-mono">
             {error}
           </div>
         )}
@@ -117,16 +134,26 @@ export default function NewScanModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-md text-sm text-slate-300 hover:bg-slate-800"
+            className="px-4 py-2 rounded-md text-sm font-mono text-zinc-300 hover:bg-zinc-900"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || !url.trim()}
-            className="px-4 py-2 rounded-md text-sm font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-bold font-mono bg-yellow-400 text-black hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
-            {submitting ? "Starting…" : "Start scan"}
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 slow-spin" />
+                Starting…
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4" fill="currentColor" />
+                START_SCAN
+              </>
+            )}
           </button>
         </div>
       </form>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronRight, Plus } from "lucide-react";
 import Header from "./components/Header";
 import StatusBadge from "./components/StatusBadge";
 import NewScanModal from "./components/NewScanModal";
@@ -46,47 +47,50 @@ export default function Dashboard() {
         action={
           <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-bold font-mono bg-yellow-400 text-black hover:bg-yellow-300 transition-colors"
           >
-            <span className="text-base leading-none">+</span> New Scan
+            <Plus className="w-4 h-4" strokeWidth={3} />
+            NEW_SCAN
           </button>
         }
       />
 
       <main className="max-w-7xl mx-auto px-6 py-8">
-        {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mb-8">
-          <StatCard label="Total scans" value={scans.length.toString()} />
+          <StatCard label="TOTAL_SCANS" value={scans.length.toString()} />
           <StatCard
-            label="Running"
+            label="RUNNING"
             value={runningCount.toString()}
-            accent={runningCount > 0 ? "sky" : undefined}
+            accent={runningCount > 0 ? "yellow" : undefined}
           />
           <StatCard
-            label="Avg risk"
+            label="AVG_RISK"
             value={avgRisk === null ? "—" : `${avgRisk.toFixed(1)} / 10`}
-            accent={avgRisk !== null && avgRisk >= 7 ? "rose" : undefined}
+            accent={avgRisk !== null && avgRisk >= 7 ? "red" : undefined}
           />
         </div>
 
-        {/* Scan list */}
-        <div className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-medium text-slate-300">Scan history</h2>
-            {loading && <span className="text-xs text-slate-500">loading…</span>}
+        <div className="bg-zinc-950 border border-yellow-500/20 rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-zinc-800/80 bg-zinc-900/40 flex items-center justify-between">
+            <h2 className="text-xs font-bold font-mono tracking-wider text-yellow-400">
+              SCAN_HISTORY
+            </h2>
+            {loading && (
+              <span className="text-[10px] text-zinc-500 font-mono">loading…</span>
+            )}
           </div>
 
           {error && (
-            <div className="px-5 py-4 text-sm text-rose-300 bg-rose-950/30">
+            <div className="px-5 py-4 text-sm text-red-300 bg-red-950/30 font-mono">
               Failed to load: {error}
             </div>
           )}
 
           {!error && scans.length === 0 && !loading && (
-            <div className="px-5 py-12 text-center text-slate-500">
-              <p className="text-sm">No scans yet.</p>
-              <p className="text-xs mt-1">
-                Click <span className="text-sky-400">+ New Scan</span> to get started.
+            <div className="px-5 py-16 text-center text-zinc-500">
+              <p className="text-sm font-mono">// no scans yet</p>
+              <p className="text-xs mt-1 font-mono">
+                Click <span className="text-yellow-400">NEW_SCAN</span> to begin.
               </p>
             </div>
           )}
@@ -94,13 +98,14 @@ export default function Dashboard() {
           {scans.length > 0 && (
             <table className="w-full">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-800">
-                  <th className="px-5 py-3 font-medium">Repository</th>
-                  <th className="px-5 py-3 font-medium">Started</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="px-5 py-3 font-medium text-right">Risk</th>
-                  <th className="px-5 py-3 font-medium text-right">Findings</th>
-                  <th className="px-5 py-3 font-medium text-right">TP</th>
+                <tr className="text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-900 font-mono">
+                  <th className="px-5 py-3 font-bold">Repository</th>
+                  <th className="px-5 py-3 font-bold">Started</th>
+                  <th className="px-5 py-3 font-bold">Status</th>
+                  <th className="px-5 py-3 font-bold text-right">Risk</th>
+                  <th className="px-5 py-3 font-bold text-right">Findings</th>
+                  <th className="px-5 py-3 font-bold text-right">TP</th>
+                  <th className="px-5 py-3"></th>
                 </tr>
               </thead>
               <tbody>
@@ -108,15 +113,17 @@ export default function Dashboard() {
                   <tr
                     key={s.id}
                     onClick={() => router.push(`/scans/${s.id}`)}
-                    className="border-b border-slate-800/50 last:border-b-0 hover:bg-slate-800/40 cursor-pointer transition-colors"
+                    className="border-b border-zinc-900 last:border-b-0 hover:bg-yellow-500/5 cursor-pointer transition-colors group"
                   >
                     <td className="px-5 py-3">
-                      <div className="font-medium text-sm">{s.repo_name}</div>
-                      <div className="text-xs text-slate-500 font-mono">
+                      <div className="font-medium text-sm font-mono group-hover:text-yellow-300 transition-colors">
+                        {s.repo_name}
+                      </div>
+                      <div className="text-xs text-zinc-600 font-mono truncate max-w-md">
                         {s.repo_url}
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-sm text-slate-400">
+                    <td className="px-5 py-3 text-sm text-zinc-400 font-mono">
                       {formatDate(s.started_at)}
                     </td>
                     <td className="px-5 py-3">
@@ -124,26 +131,31 @@ export default function Dashboard() {
                     </td>
                     <td className="px-5 py-3 text-sm text-right font-mono">
                       {s.risk_score == null ? (
-                        <span className="text-slate-600">—</span>
+                        <span className="text-zinc-700">—</span>
                       ) : (
                         <RiskCell value={s.risk_score} />
                       )}
                     </td>
-                    <td className="px-5 py-3 text-sm text-right font-mono text-slate-300">
+                    <td className="px-5 py-3 text-sm text-right font-mono text-zinc-300">
                       {s.total_findings ?? "—"}
                     </td>
                     <td className="px-5 py-3 text-sm text-right font-mono">
                       {s.true_positives == null ? (
-                        <span className="text-slate-600">—</span>
+                        <span className="text-zinc-700">—</span>
                       ) : (
                         <span
                           className={
-                            s.true_positives > 0 ? "text-rose-300" : "text-emerald-300"
+                            s.true_positives > 0
+                              ? "text-red-400 font-bold"
+                              : "text-emerald-400"
                           }
                         >
                           {s.true_positives}
                         </span>
                       )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <ChevronRight className="w-4 h-4 text-zinc-700 group-hover:text-yellow-400 transition-colors" />
                     </td>
                   </tr>
                 ))}
@@ -172,27 +184,33 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  accent?: "sky" | "rose";
+  accent?: "yellow" | "red";
 }) {
   const accentCls =
-    accent === "sky"
-      ? "text-sky-300"
-      : accent === "rose"
-      ? "text-rose-300"
-      : "text-slate-100";
+    accent === "yellow"
+      ? "text-yellow-400"
+      : accent === "red"
+      ? "text-red-400"
+      : "text-zinc-100";
   return (
-    <div className="bg-slate-900/50 border border-slate-800 rounded-xl px-5 py-4">
-      <div className="text-xs uppercase tracking-wider text-slate-500 font-medium">
+    <div className="bg-zinc-950 border border-yellow-500/20 rounded-xl px-5 py-4 hover:border-yellow-500/40 transition-colors">
+      <div className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold font-mono">
         {label}
       </div>
-      <div className={`text-2xl font-semibold mt-1 ${accentCls}`}>{value}</div>
+      <div className={`text-2xl font-semibold mt-1 font-mono ${accentCls}`}>
+        {value}
+      </div>
     </div>
   );
 }
 
 function RiskCell({ value }: { value: number }) {
   const cls =
-    value >= 8 ? "text-rose-300" : value >= 4 ? "text-amber-300" : "text-emerald-300";
+    value >= 8
+      ? "text-red-400 font-bold"
+      : value >= 4
+      ? "text-yellow-400"
+      : "text-emerald-400";
   return <span className={cls}>{value.toFixed(1)}</span>;
 }
 

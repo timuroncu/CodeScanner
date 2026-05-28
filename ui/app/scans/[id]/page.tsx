@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft, Download, ShieldX } from "lucide-react";
 import Header from "@/app/components/Header";
 import StatusBadge from "@/app/components/StatusBadge";
 import PipelineProgress from "@/app/components/PipelineProgress";
@@ -236,9 +237,13 @@ function ScanDetailView({ id }: { id: string }) {
       <>
         <Header />
         <main className="max-w-3xl mx-auto px-6 py-12 text-center">
-          <p className="text-rose-300">Failed to load scan: {initError}</p>
-          <Link href="/" className="text-sky-400 hover:text-sky-300 text-sm mt-4 inline-block">
-            ← Back to dashboard
+          <p className="text-red-300 font-mono">Failed to load scan: {initError}</p>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-yellow-400 hover:text-yellow-300 text-sm mt-4 font-mono"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to dashboard
           </Link>
         </main>
       </>
@@ -249,8 +254,8 @@ function ScanDetailView({ id }: { id: string }) {
     return (
       <>
         <Header />
-        <main className="max-w-3xl mx-auto px-6 py-12 text-center text-slate-500">
-          Loading…
+        <main className="max-w-3xl mx-auto px-6 py-12 text-center text-zinc-500 font-mono">
+          // loading…
         </main>
       </>
     );
@@ -270,34 +275,42 @@ function ScanDetailView({ id }: { id: string }) {
         {/* Header bar */}
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/" className="text-slate-500 hover:text-slate-300 text-sm">
-              ←
+            <Link
+              href="/"
+              className="text-zinc-500 hover:text-yellow-400 transition-colors"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-5 h-5" />
             </Link>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold truncate">
+              <h1 className="text-xl font-semibold truncate font-mono">
                 {displayName || "Scan"}
               </h1>
-              <p className="text-xs text-slate-500 font-mono truncate">{repoUrl}</p>
+              <p className="text-xs text-zinc-600 font-mono truncate">{repoUrl}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <StatusBadge status={state.status} />
-            <span className="text-sm font-mono text-slate-400">{elapsed}</span>
+            <span className="text-sm font-mono text-zinc-400">{elapsed}</span>
             {state.status === "done" && (
               <a
                 href={reportDownloadUrl(id)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-200"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-bold font-mono bg-zinc-900 border border-yellow-500/30 hover:border-yellow-500/60 hover:text-yellow-300 text-zinc-200 transition-colors tracking-wider"
               >
-                ⬇ JSON
+                <Download className="w-3 h-3" />
+                JSON
               </a>
             )}
           </div>
         </div>
 
         {state.status === "failed" && (
-          <div className="mb-6 px-4 py-3 rounded-lg bg-rose-950/30 border border-rose-900 text-sm text-rose-300">
-            <span className="font-semibold">Scan failed: </span>
-            {state.error}
+          <div className="mb-6 px-4 py-3 rounded-lg bg-red-950/30 border border-red-900/60 text-sm text-red-300 font-mono flex items-center gap-2">
+            <ShieldX className="w-4 h-4 shrink-0" />
+            <span>
+              <span className="font-bold">Scan failed: </span>
+              {state.error}
+            </span>
           </div>
         )}
 

@@ -1,29 +1,30 @@
+import { Activity, CheckCircle2, XCircle } from "lucide-react";
 import { ScanStatus } from "@/lib/api";
 
 const STYLES: Record<ScanStatus, string> = {
-  running: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  done:    "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  failed:  "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  running: "bg-yellow-500/10 text-yellow-300 border-yellow-500/40",
+  done:    "bg-emerald-500/10 text-emerald-300 border-emerald-500/40",
+  failed:  "bg-red-500/10 text-red-300 border-red-500/40",
 };
 
-const DOT: Record<ScanStatus, string> = {
-  running: "bg-sky-400 pulse-dot",
-  done:    "bg-emerald-400",
-  failed:  "bg-rose-400",
+const ICONS: Record<ScanStatus, React.ReactNode> = {
+  running: <Activity className="w-3 h-3 slow-spin" />,
+  done:    <CheckCircle2 className="w-3 h-3" />,
+  failed:  <XCircle className="w-3 h-3" />,
 };
 
 const LABEL: Record<ScanStatus, string> = {
-  running: "Running",
-  done:    "Done",
-  failed:  "Failed",
+  running: "RUNNING",
+  done:    "DONE",
+  failed:  "FAILED",
 };
 
 export default function StatusBadge({ status }: { status: ScanStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md border text-xs font-medium ${STYLES[status]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-bold font-mono tracking-wider ${STYLES[status]}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${DOT[status]}`} />
+      {ICONS[status]}
       {LABEL[status]}
     </span>
   );
