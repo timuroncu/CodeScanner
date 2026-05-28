@@ -13,20 +13,25 @@ build/
 .venv/
 venv/
 ENV/
-
 # Environment variables
 .env
-
 # IDE
 .idea/
 .vscode/
 *.swp
 *.swo
-
 # Project directories
 temp/
 reports/
-
 # OS
 .DS_Store
 Thumbs.db
+# venvs
+# api runtime artifacts
+api/data/scans.db
+api/data/scans.db-journal
+api/data/scans.db-wal
+api/data/scans.db-shm
+# editors
+# bytecode
+*.pyc
