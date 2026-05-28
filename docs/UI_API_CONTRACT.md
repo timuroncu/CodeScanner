@@ -88,9 +88,9 @@ For `running` scans, returns the current partial state:
   "current_stage": "AI Triage",
   "stages_completed": ["Ingestion", "Preprocessing", "Static Analysis"],
   "agents": [
-    { "name": "openai",    "model": "gpt-4.1-mini",      "status": "running", "current": 8, "total": 12 },
-    { "name": "anthropic", "model": "claude-sonnet-4",   "status": "running", "current": 9, "total": 12 },
-    { "name": "openrouter","model": "gpt-oss-20b:free",  "status": "running", "current": 7, "total": 12 }
+    { "name": "openai",     "model": "gpt-4.1-mini",     "status": "running", "current": 8, "total": 12 },
+    { "name": "claude",     "model": "claude-sonnet-4",  "status": "running", "current": 9, "total": 12 },
+    { "name": "openrouter", "model": "gpt-oss-20b:free", "status": "running", "current": 7, "total": 12 }
   ]
 }
 ```

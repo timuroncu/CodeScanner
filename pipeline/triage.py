@@ -4,6 +4,7 @@ Runs parallel AI evaluation to filter false positives and determine severity/con
 """
 
 import asyncio
+import time
 from typing import Any, Optional
 from models.vulnerability import SemgrepFinding, Vulnerability, SeverityLevel, VulnerabilityStatus
 from models.agent_response import VerdictType
@@ -11,15 +12,17 @@ from agents.consensus import ConsensusEngine
 from config.settings import get_settings
 from utils.logging import get_logger
 from utils.chunking import build_code_context
+from utils.progress import NoOpEmitter, ProgressEmitter
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskID
 
 logger = get_logger(__name__)
 
 class TriageStage:
     """Stage for triage and consensus resolution of security findings using multi-agent AI."""
-    
-    def __init__(self):
+
+    def __init__(self, emitter: Optional[ProgressEmitter] = None):
         self.settings = get_settings()
+        self.emitter: ProgressEmitter = emitter or NoOpEmitter()
         self.consensus_engine = ConsensusEngine()
         
     async def run(self, findings: list[SemgrepFinding], code_contexts: dict[str, str]) -> list[dict[str, Any]]:
@@ -67,7 +70,33 @@ class TriageStage:
         logger.info(f"Filtered to {len(filtered_findings)} findings matching severity threshold >= {severity_threshold}")
         if not filtered_findings:
             return []
-            
+
+        # Announce active agents so the UI can render one progress row per agent.
+        active_agents: list[tuple[str, str]] = []
+        if self.settings.OPENAI_API_KEY:
+            active_agents.append(("openai", self.settings.OPENAI_MODEL))
+        if self.settings.ANTHROPIC_API_KEY:
+            active_agents.append(("claude", self.settings.ANTHROPIC_MODEL))
+        if self.settings.OPENROUTER_API_KEY:
+            active_agents.append(("openrouter", self.settings.OPENROUTER_MODEL))
+
+        agent_counters: dict[str, int] = {name: 0 for name, _ in active_agents}
+        agent_started_at: dict[str, float] = {}
+        total = len(filtered_findings)
+        for name, model in active_agents:
+            self.emitter.emit("agent.started", {"agent": name, "model": model, "total_findings": total})
+            agent_started_at[name] = time.time()
+
+        def _on_agent_done(agent_name: str) -> None:
+            if agent_name not in agent_counters:
+                return
+            agent_counters[agent_name] += 1
+            self.emitter.emit("agent.progress", {
+                "agent": agent_name,
+                "current": agent_counters[agent_name],
+                "total": total,
+            })
+
         results = []
         
         # We process findings using a Progress bar
@@ -99,7 +128,9 @@ class TriageStage:
                     finding_dict["initial_severity"] = initial_severity.value
                     
                     try:
-                        consensus_res = await self.consensus_engine.evaluate_vulnerability(finding_dict, code_ctx)
+                        consensus_res = await self.consensus_engine.evaluate_vulnerability(
+                            finding_dict, code_ctx, on_agent_done=_on_agent_done
+                        )
                         
                         # Interpret the verdict
                         status = VulnerabilityStatus.OPEN
@@ -143,5 +174,19 @@ class TriageStage:
         true_pos = sum(1 for v in results if v and v["status"] == VulnerabilityStatus.OPEN)
         false_pos = sum(1 for v in results if v and v["status"] == VulnerabilityStatus.FALSE_POSITIVE)
         logger.info(f"AI Triage completed: {true_pos} True Positives, {false_pos} False Positives detected.")
-        
+
+        # Emit per-agent completion with their counts (some agents may have hit fewer
+        # findings if they raised exceptions; we report what we actually counted).
+        for name, _model in active_agents:
+            self.emitter.emit("agent.completed", {
+                "agent": name,
+                "processed": agent_counters[name],
+                "duration_seconds": time.time() - agent_started_at[name],
+            })
+        self.emitter.emit("consensus.computed", {
+            "vulnerabilities_count": len(results),
+            "true_positives": true_pos,
+            "false_positives": false_pos,
+        })
+
         return [r for r in results if r is not None]

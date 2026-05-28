@@ -13,6 +13,7 @@ from models.repository import RepositoryContext
 from models.vulnerability import VulnerabilityStatus
 from utils.logging import get_logger, console
 from utils.git_ops import cleanup_clone
+from utils.progress import NoOpEmitter, ProgressEmitter
 
 # Import Pipeline Stages
 from pipeline.ingestion import IngestionStage
@@ -27,15 +28,16 @@ logger = get_logger(__name__)
 
 class PipelineOrchestrator:
     """Orchestrates the running of the Agentic SAST Pipeline."""
-    
-    def __init__(self):
+
+    def __init__(self, emitter: Optional[ProgressEmitter] = None):
         self.settings = get_settings()
+        self.emitter: ProgressEmitter = emitter or NoOpEmitter()
         self.ingestion = IngestionStage()
         self.preprocessing = PreprocessingStage()
         self.static_analysis = StaticAnalysisStage()
-        self.triage = TriageStage()
-        self.fix_generation = FixGenerationStage()
-        self.verification = VerificationStage()
+        self.triage = TriageStage(emitter=self.emitter)
+        self.fix_generation = FixGenerationStage(emitter=self.emitter)
+        self.verification = VerificationStage(emitter=self.emitter)
         self.reporting = ReportingStage()
         
     def _print_banner(self):
@@ -68,7 +70,8 @@ class PipelineOrchestrator:
         """
         start_time = time.time()
         self._print_banner()
-        
+        self.emitter.emit("scan.started", {"repo_url": repo_url})
+
         stages_timings = []
         repo_ctx: Optional[RepositoryContext] = None
         findings = []
@@ -76,73 +79,85 @@ class PipelineOrchestrator:
         vulnerabilities = []
         fixes = []
         verification_results = []
-        
+
+        def _stage_done(name: str, started: float, status: str) -> None:
+            duration = time.time() - started
+            stages_timings.append(StageTiming(stage_name=name, duration_seconds=duration, status=status))
+            self.emitter.emit("stage.completed", {"stage": name, "duration_seconds": duration, "status": status})
+
         # --- Stage 1: Ingestion ---
         logger.info("Executing Ingestion Stage...")
+        self.emitter.emit("stage.started", {"stage": "Ingestion"})
         s1_start = time.time()
         try:
             repo_ctx = await self.ingestion.run(repo_url)
-            stages_timings.append(StageTiming(stage_name="Ingestion", duration_seconds=time.time() - s1_start, status="SUCCESS"))
+            _stage_done("Ingestion", s1_start, "SUCCESS")
         except Exception as e:
             logger.error(f"Ingestion Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Ingestion", duration_seconds=time.time() - s1_start, status="FAILED"))
-            # Ingestion is critical; cannot proceed without clone
+            _stage_done("Ingestion", s1_start, "FAILED")
+            self.emitter.emit("scan.failed", {"stage": "Ingestion", "error": str(e)})
             raise RuntimeError(f"Pipeline execution aborted: Ingestion failed. Details: {e}")
-            
+
         # --- Stage 2: Preprocessing ---
         logger.info("Executing Preprocessing Stage...")
+        self.emitter.emit("stage.started", {"stage": "Preprocessing"})
         s2_start = time.time()
         try:
             preprocessed_data = await self.preprocessing.run(repo_ctx)
-            stages_timings.append(StageTiming(stage_name="Preprocessing", duration_seconds=time.time() - s2_start, status="SUCCESS"))
+            _stage_done("Preprocessing", s2_start, "SUCCESS")
         except Exception as e:
             logger.error(f"Preprocessing Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Preprocessing", duration_seconds=time.time() - s2_start, status="FAILED"))
-            
+            _stage_done("Preprocessing", s2_start, "FAILED")
+
         # --- Stage 3: Static Analysis ---
         logger.info("Executing Static Analysis Stage...")
+        self.emitter.emit("stage.started", {"stage": "Static Analysis"})
         s3_start = time.time()
         try:
             findings = await self.static_analysis.run(repo_ctx.metadata.clone_path)
-            stages_timings.append(StageTiming(stage_name="Static Analysis", duration_seconds=time.time() - s3_start, status="SUCCESS"))
+            _stage_done("Static Analysis", s3_start, "SUCCESS")
         except Exception as e:
             logger.error(f"Static Analysis Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Static Analysis", duration_seconds=time.time() - s3_start, status="FAILED"))
-            # Static analysis is required to get findings
+            _stage_done("Static Analysis", s3_start, "FAILED")
+            self.emitter.emit("scan.failed", {"stage": "Static Analysis", "error": str(e)})
             raise RuntimeError(f"Pipeline execution aborted: Static Analysis failed. Details: {e}")
-            
+
         # --- Stage 4+5: AI Triage & Consensus ---
         logger.info("Executing AI Triage & Consensus Stage...")
+        self.emitter.emit("stage.started", {"stage": "AI Triage"})
         s4_start = time.time()
         try:
             if findings:
                 vulnerabilities = await self.triage.run(findings, preprocessed_data.get("code_contexts", {}))
-                stages_timings.append(StageTiming(stage_name="AI Triage & Consensus", duration_seconds=time.time() - s4_start, status="SUCCESS"))
+                _stage_done("AI Triage", s4_start, "SUCCESS")
             else:
                 logger.info("No findings found. Skipping Triage.")
-                stages_timings.append(StageTiming(stage_name="AI Triage & Consensus", duration_seconds=0.0, status="SKIPPED"))
+                stages_timings.append(StageTiming(stage_name="AI Triage", duration_seconds=0.0, status="SKIPPED"))
+                self.emitter.emit("stage.completed", {"stage": "AI Triage", "duration_seconds": 0.0, "status": "SKIPPED"})
         except Exception as e:
             logger.error(f"AI Triage & Consensus Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="AI Triage & Consensus", duration_seconds=time.time() - s4_start, status="FAILED"))
-            
+            _stage_done("AI Triage", s4_start, "FAILED")
+
         # --- Stage 6: Fix Generation ---
         logger.info("Executing Fix Generation Stage...")
+        self.emitter.emit("stage.started", {"stage": "Fix Generation"})
         s6_start = time.time()
         try:
-            # We filter vulnerabilities that are true positives/uncertain (status == OPEN)
             open_vulns = [v for v in vulnerabilities if v.get("status") == VulnerabilityStatus.OPEN]
             if open_vulns and self.settings.ENABLE_AUTO_FIX:
                 fixes = await self.fix_generation.run(vulnerabilities, preprocessed_data.get("code_contexts", {}))
-                stages_timings.append(StageTiming(stage_name="Fix Generation", duration_seconds=time.time() - s6_start, status="SUCCESS"))
+                _stage_done("Fix Generation", s6_start, "SUCCESS")
             else:
                 logger.info("No open vulnerabilities or auto-fix disabled. Skipping Fix Generation.")
                 stages_timings.append(StageTiming(stage_name="Fix Generation", duration_seconds=0.0, status="SKIPPED"))
+                self.emitter.emit("stage.completed", {"stage": "Fix Generation", "duration_seconds": 0.0, "status": "SKIPPED"})
         except Exception as e:
             logger.error(f"Fix Generation Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Fix Generation", duration_seconds=time.time() - s6_start, status="FAILED"))
-            
+            _stage_done("Fix Generation", s6_start, "FAILED")
+
         # --- Stage 7: Verification ---
         logger.info("Executing Verification Stage...")
+        self.emitter.emit("stage.started", {"stage": "Verification"})
         s7_start = time.time()
         try:
             if fixes and self.settings.ENABLE_VERIFICATION:
@@ -156,14 +171,15 @@ class PipelineOrchestrator:
                                 v["status"] = VulnerabilityStatus.VERIFIED
                             else:
                                 v["status"] = VulnerabilityStatus.REGRESSION
-                                
-                stages_timings.append(StageTiming(stage_name="Verification", duration_seconds=time.time() - s7_start, status="SUCCESS"))
+
+                _stage_done("Verification", s7_start, "SUCCESS")
             else:
                 logger.info("No fixes generated or verification disabled. Skipping Verification.")
                 stages_timings.append(StageTiming(stage_name="Verification", duration_seconds=0.0, status="SKIPPED"))
+                self.emitter.emit("stage.completed", {"stage": "Verification", "duration_seconds": 0.0, "status": "SKIPPED"})
         except Exception as e:
             logger.error(f"Verification Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Verification", duration_seconds=time.time() - s7_start, status="FAILED"))
+            _stage_done("Verification", s7_start, "FAILED")
             
         # Compile Scan Summary Statistics
         duration = time.time() - start_time
@@ -216,19 +232,25 @@ class PipelineOrchestrator:
         
         # --- Stage 8: Reporting ---
         logger.info("Executing Reporting Stage...")
+        self.emitter.emit("stage.started", {"stage": "Reporting"})
         s8_start = time.time()
         try:
             await self.reporting.run(report)
-            stages_timings.append(StageTiming(stage_name="Reporting", duration_seconds=time.time() - s8_start, status="SUCCESS"))
+            _stage_done("Reporting", s8_start, "SUCCESS")
         except Exception as e:
             logger.error(f"Reporting Stage failed: {e}", exc_info=True)
-            stages_timings.append(StageTiming(stage_name="Reporting", duration_seconds=time.time() - s8_start, status="FAILED"))
-            
+            _stage_done("Reporting", s8_start, "FAILED")
+
         # Clean up temp clone workspace
         if repo_ctx and repo_ctx.metadata.clone_path:
             logger.info("Cleaning up temporary workspace clone...")
             cleanup_clone(repo_ctx.metadata.clone_path)
-            
+
         console.print(f"\n[bold green]Scan Pipeline completed in {duration:.2f} seconds![/]")
-        
+        self.emitter.emit("scan.completed", {
+            "summary": summary.model_dump(),
+            "risk_score": summary.risk_score,
+            "duration_seconds": duration,
+        })
+
         return report

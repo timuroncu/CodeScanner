@@ -8,21 +8,23 @@ import os
 import shutil
 import asyncio
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 from models.vulnerability import SemgrepFinding, VulnerabilityStatus
 from models.fix import VerificationResult
 from pipeline.static_analysis import StaticAnalysisStage
 from config.settings import get_settings
 from utils.logging import get_logger
+from utils.progress import NoOpEmitter, ProgressEmitter
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 
 logger = get_logger(__name__)
 
 class VerificationStage:
     """Stage for verifying AI-generated fixes by applying them and re-scanning with Semgrep."""
-    
-    def __init__(self):
+
+    def __init__(self, emitter: Optional[ProgressEmitter] = None):
         self.settings = get_settings()
+        self.emitter: ProgressEmitter = emitter or NoOpEmitter()
         self.static_analyzer = StaticAnalysisStage()
         
     async def run(self, fixes: list[dict[str, Any]], repo_path: str) -> list[dict[str, Any]]:
@@ -61,6 +63,7 @@ class VerificationStage:
                 fix_id = fix["vulnerability_id"]  # Match to vulnerability ID
                 file_path_rel = fix["file_path"]
                 full_file_path = os.path.join(repo_path, file_path_rel)
+                self.emitter.emit("fix.verifying", {"vulnerability_id": fix_id})
                 
                 if not os.path.exists(full_file_path):
                     logger.error(f"Target file for fix does not exist: {full_file_path}")
@@ -192,6 +195,7 @@ class VerificationStage:
                         verification_timestamp=datetime.now()
                     ).model_dump()
                 )
+                self.emitter.emit("fix.verified", {"vulnerability_id": fix_id, "passed": semgrep_rerun_passed})
                 progress.advance(task)
                 
         logger.info(f"Verification Stage completed. Verified {len(results)} fixes.")

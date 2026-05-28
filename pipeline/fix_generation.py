@@ -11,15 +11,17 @@ from agents.consensus import ConsensusEngine
 from config.settings import get_settings
 from utils.logging import get_logger
 from utils.chunking import build_code_context
+from utils.progress import NoOpEmitter, ProgressEmitter
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 
 logger = get_logger(__name__)
 
 class FixGenerationStage:
     """Stage for generating security patches for validated vulnerabilities."""
-    
-    def __init__(self):
+
+    def __init__(self, emitter: Optional[ProgressEmitter] = None):
         self.settings = get_settings()
+        self.emitter: ProgressEmitter = emitter or NoOpEmitter()
         self.consensus_engine = ConsensusEngine()
         
     async def run(self, vulnerabilities: list[dict[str, Any]], code_contexts: dict[str, str]) -> list[dict[str, Any]]:
@@ -63,22 +65,23 @@ class FixGenerationStage:
                     finding = vuln["finding"]
                     path = finding["path"]
                     content = code_contexts.get(path, "")
-                    
+
                     code_ctx = build_code_context(
                         file_path=path,
                         content=content,
                         vulnerability_line=finding["start_line"],
                         context_lines=30
                     )
-                    
+
+                    self.emitter.emit("fix.generating", {"vulnerability_id": vuln["id"], "file_path": path})
                     try:
                         logger.info(f"Requesting fix for {finding['check_id']} in {path}")
                         fix_res = await self.consensus_engine.generate_consensus_fix(finding, code_ctx)
-                        
+
                         if fix_res:
-                            # Attach the vuln ID
                             fix_res.vulnerability_id = vuln["id"]
                             fix_res.file_path = path
+                            self.emitter.emit("fix.generated", {"vulnerability_id": vuln["id"]})
                             return fix_res.model_dump()
                         else:
                             logger.warning(f"Failed to generate fix for {finding['check_id']} in {path}")

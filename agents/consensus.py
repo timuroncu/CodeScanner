@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Callable, Optional
 
 from agents.claude_agent import ClaudeAgent
 from agents.openai_agent import OpenAIAgent
@@ -60,7 +60,10 @@ class ConsensusEngine:
     # ── Public API ──────────────────────────────────────────────────────
 
     async def evaluate_vulnerability(
-        self, finding_data: dict, code_context: str
+        self,
+        finding_data: dict,
+        code_context: str,
+        on_agent_done: Optional[Callable[[str], None]] = None,
     ) -> ConsensusResult:
         """Run all agents in parallel and merge their verdicts.
 
@@ -71,6 +74,9 @@ class ConsensusEngine:
         Args:
             finding_data: Dictionary representation of the Semgrep finding.
             code_context: Surrounding source code for the finding.
+            on_agent_done: Optional callback invoked with the agent name as
+                soon as that agent's analysis returns (success or failure).
+                Used by the WebSocket runner to emit per-agent progress.
 
         Returns:
             A :class:`ConsensusResult` combining the agents' outputs.
@@ -83,9 +89,16 @@ class ConsensusEngine:
         async def _guarded_call(agent, name: str) -> AgentVerdict:
             async with self.semaphore:
                 logger.debug("Semaphore acquired for %s", name)
-                return await agent.analyze_vulnerability(
-                    finding_data, code_context
-                )
+                try:
+                    return await agent.analyze_vulnerability(
+                        finding_data, code_context
+                    )
+                finally:
+                    if on_agent_done is not None:
+                        try:
+                            on_agent_done(name)
+                        except Exception:  # noqa: BLE001
+                            logger.debug("on_agent_done callback raised for %s", name, exc_info=True)
 
         results = await asyncio.gather(
             _guarded_call(self.openai_agent, "openai"),
