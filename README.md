@@ -13,8 +13,10 @@ flowchart TD
     A["📥 Stage 1: Repository Ingestion"] --> B["🔍 Stage 2: Semgrep Analysis"]
     B --> C["🤖 Stage 3: AI Triage — OpenAI"]
     B --> D["🤖 Stage 4: AI Triage — Anthropic"]
+    B --> I["🤖 Stage 4.5: AI Triage — OpenRouter"]
     C --> E["🤝 Stage 5: Consensus Engine"]
     D --> E
+    I --> E
     E --> F["🔧 Stage 6: Auto-Fix Generation"]
     F --> G["✅ Stage 7: Fix Verification"]
     G --> H["📊 Stage 8: Report Generation"]
@@ -23,6 +25,7 @@ flowchart TD
     style B fill:#2d5a27,color:#fff
     style C fill:#5a3e8a,color:#fff
     style D fill:#5a3e8a,color:#fff
+    style I fill:#5a3e8a,color:#fff
     style E fill:#8a6d3b,color:#fff
     style F fill:#3b6e8a,color:#fff
     style G fill:#2d7a4f,color:#fff
@@ -33,8 +36,8 @@ flowchart TD
 
 ## ✨ Features
 
-- **Multi-Agent AI Triage** — Independent analysis by OpenAI and Anthropic models for unbiased vulnerability assessment
-- **Dual-LLM Consensus** — Cross-validation engine that resolves conflicting verdicts and computes combined confidence scores
+- **Multi-Agent AI Triage** — Independent analysis by OpenAI, Anthropic, and OpenRouter models for unbiased vulnerability assessment
+- **Multi-LLM Consensus** — N-way cross-validation engine that resolves conflicting verdicts and computes combined confidence scores
 - **Auto-Fix Generation** — AI-generated security patches with contextual understanding of the codebase
 - **Fix Verification** — Automated re-scanning and syntax validation to ensure fixes are correct
 - **Rich Terminal Output** — Beautiful, real-time progress display with color-coded severity indicators
@@ -142,8 +145,10 @@ All configuration is managed through environment variables (`.env` file).
 |---|---|---|---|
 | `OPENAI_API_KEY` | OpenAI API key for GPT-based triage | — | ✅ |
 | `ANTHROPIC_API_KEY` | Anthropic API key for Claude-based triage | — | ✅ |
-| `OPENAI_MODEL` | OpenAI model identifier | `gpt-4.1-mini` | ❌ |
-| `ANTHROPIC_MODEL` | Anthropic model identifier | `claude-sonnet-4-20250514` | ❌ |
+| `OPENROUTER_API_KEY` | OpenRouter API key for OpenRouter triage | — | ❌ |
+| `OPENAI_MODEL` | OpenAI model identifier | `gpt-5.4-mini` | ❌ |
+| `ANTHROPIC_MODEL` | Anthropic model identifier | `claude-opus-4-8` | ❌ |
+| `OPENROUTER_MODEL` | OpenRouter model identifier | `openai/gpt-oss-20b:free` | ❌ |
 | `TEMP_DIR` | Temporary directory for cloned repos | `./temp` | ❌ |
 | `REPORT_DIR` | Output directory for generated reports | `./reports` | ❌ |
 | `MAX_FILES` | Maximum number of files to scan | `150` | ❌ |
@@ -203,7 +208,8 @@ CodeScanner/
 │   ├── __init__.py
 │   ├── base.py                      # Base agent interface
 │   ├── openai_agent.py              # OpenAI GPT agent implementation
-│   └── anthropic_agent.py           # Anthropic Claude agent implementation
+│   ├── claude_agent.py              # Anthropic Claude agent implementation
+│   └── openrouter_agent.py          # OpenRouter agent implementation
 ├── utils/
 │   ├── __init__.py
 │   ├── git_utils.py                 # Git operations helper
