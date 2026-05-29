@@ -163,12 +163,18 @@ class PipelineOrchestrator:
             if fixes and self.settings.ENABLE_VERIFICATION:
                 verification_results = await self.verification.run(fixes, repo_ctx.metadata.clone_path)
                 
-                # Update status of vulnerabilities based on verification
+                # Update status of vulnerabilities based on verification.
+                # We distinguish three outcomes:
+                #   - semgrep_rerun_passed       → VERIFIED   (proved fixed)
+                #   - patch couldn't auto-apply  → FIXED      (proposal exists, untested)
+                #   - patch applied but semgrep still triggers → REGRESSION (verified failure)
                 for ver in verification_results:
                     for v in vulnerabilities:
                         if v.get("id") == ver.get("vulnerability_id"):
                             if ver.get("semgrep_rerun_passed"):
                                 v["status"] = VulnerabilityStatus.VERIFIED
+                            elif not ver.get("patch_applied"):
+                                v["status"] = VulnerabilityStatus.FIXED
                             else:
                                 v["status"] = VulnerabilityStatus.REGRESSION
 

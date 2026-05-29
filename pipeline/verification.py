@@ -108,11 +108,20 @@ class VerificationStage:
                         patch_applied = True
                         logger.info(f"Patch applied to {file_path_rel}")
                     else:
-                        # Try fuzzy replacement or substring checking if formatting changed slightly
-                        # If that fails, replace whole content if they are similar or fallback
-                        # For safety, let's log the error
-                        details = "Could not find exact original code block in file to replace."
-                        logger.warning(f"Could not apply patch to {file_path_rel}: original block not found.")
+                        # The LLM-supplied `original_code` does not byte-match
+                        # the source (whitespace drift, partial snippet, or an
+                        # insertion-only fix). The proposed patch is shown in
+                        # the UI for manual review — we just couldn't drive
+                        # the semgrep re-scan automatically.
+                        details = (
+                            "Patch could not be auto-applied — the proposed "
+                            "fix is shown but was not re-scanned. Review "
+                            "manually."
+                        )
+                        logger.info(
+                            f"Skipping verification for {file_path_rel}: "
+                            f"original code block not found verbatim."
+                        )
                         
                     if patch_applied:
                         # Re-run Semgrep static analysis on this specific file
