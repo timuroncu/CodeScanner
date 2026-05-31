@@ -37,8 +37,8 @@ class Settings(BaseSettings):
     OPENROUTER_API_KEY: str = ""
 
     # ── Model Selection ─────────────────────────────────────────────────
-    OPENAI_MODEL: str = "gpt-4.1-mini"
-    ANTHROPIC_MODEL: str = "claude-sonnet-4-20250514"
+    OPENAI_MODEL: str = "gpt-5.4-mini"
+    ANTHROPIC_MODEL: str = "claude-opus-4-8"
     OPENROUTER_MODEL: str = "openai/gpt-oss-20b:free"
 
     # ── Paths ───────────────────────────────────────────────────────────
