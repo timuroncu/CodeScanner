@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus } from "lucide-react";
 import Header from "./components/Header";
 import StatusBadge from "./components/StatusBadge";
 import NewScanModal from "./components/NewScanModal";
+import Sparkline from "./components/Sparkline";
 import { listScans, ScanListItem } from "@/lib/api";
+import { useCountUp } from "@/lib/useCountUp";
 
 const POLL_MS = 4000;
 
@@ -41,6 +43,16 @@ export default function Dashboard() {
       ? null
       : doneScans.reduce((sum, s) => sum + (s.risk_score ?? 0), 0) / doneScans.length;
 
+  // Sparklines: chronological (oldest → newest) values from completed scans.
+  const trends = useMemo(() => {
+    const chrono = [...doneScans].reverse(); // listScans returns newest-first
+    return {
+      risk: chrono.map((s) => s.risk_score ?? 0),
+      findings: chrono.map((s) => s.total_findings ?? 0),
+      truePositives: chrono.map((s) => s.true_positives ?? 0),
+    };
+  }, [doneScans]);
+
   return (
     <>
       <Header
@@ -57,16 +69,26 @@ export default function Dashboard() {
 
       <main className="max-w-7xl mx-auto px-6 py-8">
         <div className="grid grid-cols-3 gap-4 mb-8">
-          <StatCard label="TOTAL_SCANS" value={scans.length.toString()} />
+          <StatCard
+            label="TOTAL_SCANS"
+            numeric={scans.length}
+            trend={trends.findings}
+            trendColor="#facc15"
+          />
           <StatCard
             label="RUNNING"
-            value={runningCount.toString()}
+            numeric={runningCount}
             accent={runningCount > 0 ? "yellow" : undefined}
           />
           <StatCard
             label="AVG_RISK"
-            value={avgRisk === null ? "—" : `${avgRisk.toFixed(1)} / 10`}
+            numeric={avgRisk ?? 0}
+            decimals={1}
+            suffix=" / 10"
+            empty={avgRisk === null}
             accent={avgRisk !== null && avgRisk >= 7 ? "red" : undefined}
+            trend={trends.risk}
+            trendColor={avgRisk !== null && avgRisk >= 7 ? "#f87171" : "#facc15"}
           />
         </div>
 
@@ -179,12 +201,22 @@ export default function Dashboard() {
 
 function StatCard({
   label,
-  value,
+  numeric,
+  decimals = 0,
+  suffix = "",
+  empty = false,
   accent,
+  trend,
+  trendColor = "#facc15",
 }: {
   label: string;
-  value: string;
+  numeric: number;
+  decimals?: number;
+  suffix?: string;
+  empty?: boolean;
   accent?: "yellow" | "red";
+  trend?: number[];
+  trendColor?: string;
 }) {
   const accentCls =
     accent === "yellow"
@@ -192,13 +224,28 @@ function StatCard({
       : accent === "red"
       ? "text-red-400"
       : "text-zinc-100";
+  const animated = useCountUp(numeric);
+  const display = empty
+    ? "—"
+    : decimals === 0
+    ? String(Math.round(animated))
+    : animated.toFixed(decimals);
+
   return (
     <div className="bg-zinc-950 border border-yellow-500/20 rounded-xl px-5 py-4 hover:border-yellow-500/40 transition-colors">
-      <div className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold font-mono">
-        {label}
-      </div>
-      <div className={`text-2xl font-semibold mt-1 font-mono ${accentCls}`}>
-        {value}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold font-mono">
+            {label}
+          </div>
+          <div className={`text-2xl font-semibold mt-1 font-mono tabular-nums ${accentCls}`}>
+            {display}
+            <span className="text-zinc-500 text-base">{suffix}</span>
+          </div>
+        </div>
+        {trend && trend.length >= 2 && !empty && (
+          <Sparkline values={trend} color={trendColor} width={88} height={34} />
+        )}
       </div>
     </div>
   );

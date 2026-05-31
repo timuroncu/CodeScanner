@@ -15,6 +15,10 @@ import VulnerabilityCard, {
   Vulnerability,
 } from "@/app/components/VulnerabilityCard";
 import SeverityBadge from "@/app/components/SeverityBadge";
+import SeverityDonut from "@/app/components/SeverityDonut";
+import StageTimingChart from "@/app/components/StageTimingChart";
+import CoverageChips from "@/app/components/CoverageChips";
+import ScannerSweep from "@/app/components/ScannerSweep";
 import {
   AgentState,
   getScan,
@@ -270,8 +274,9 @@ function ScanDetailView({ id }: { id: string }) {
 
   return (
     <>
+      {state.status === "running" && <ScannerSweep />}
       <Header />
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-6 py-8 relative z-10">
         {/* Header bar */}
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -424,20 +429,31 @@ function DoneView({ report, state }: { report: Record<string, unknown>; state: S
     <div className="space-y-6">
       {/* Summary + risk side by side */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 h-full">
           <SummaryCards summary={summary} />
         </div>
         <RiskScoreCard score={summary.risk_score} />
       </div>
 
-      {/* Stages timeline (collapsed view) */}
-      <PipelineProgress
-        state={{
-          stageStatus: mergedStageStatus,
-          currentStage: null,
-          agents: Object.values(state.agents),
-        }}
-      />
+      {/* Donut + coverage chips */}
+      {vulns.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <SeverityDonut vulns={vulns} />
+          <CoverageChips vulns={vulns} />
+        </div>
+      )}
+
+      {/* Stages timeline + per-stage timing */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <PipelineProgress
+          state={{
+            stageStatus: mergedStageStatus,
+            currentStage: null,
+            agents: Object.values(state.agents),
+          }}
+        />
+        <StageTimingChart stages={stageList} />
+      </div>
 
       {/* Vulnerability list */}
       <div className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden">

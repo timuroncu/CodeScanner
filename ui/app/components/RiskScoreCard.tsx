@@ -24,7 +24,7 @@ export default function RiskScoreCard({ score }: { score: number }) {
   const offset = circumference * (1 - pct / 100);
 
   return (
-    <div className="bg-zinc-950 border border-yellow-500/20 rounded-xl px-5 py-4 flex items-center gap-5">
+    <div className="bg-zinc-950 border border-yellow-500/20 rounded-xl px-5 py-4 flex items-center gap-5 h-full">
       <div className="relative w-32 h-32 shrink-0">
         <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128">
           <circle
