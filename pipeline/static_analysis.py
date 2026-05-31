@@ -19,6 +19,42 @@ from utils.logging import console, get_logger
 
 logger = get_logger(__name__)
 
+# Markers Semgrep uses in the "lines" field when the snippet is unavailable —
+# typically because the triggering rule is a paid/Pro rule and the snippet
+# is paywalled.
+_EMPTY_SNIPPET_MARKERS = ("requires login",)
+
+
+def _read_file_slice(path: str, start_line: int, end_line: int, context: int = 2) -> str:
+    """Read *path* and return the lines spanning ``start_line..end_line``
+    inclusive, padded with up to *context* lines on either side.
+
+    Lines are 1-indexed. Returns an empty string on any I/O failure or
+    if the file is binary; the caller treats that as "no enrichment
+    available" and keeps the original snippet.
+    """
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            all_lines = fh.readlines()
+    except (OSError, ValueError):
+        return ""
+
+    if not all_lines:
+        return ""
+
+    lo = max(0, start_line - 1 - context)
+    hi = min(len(all_lines), end_line + context)
+    return "".join(all_lines[lo:hi]).rstrip("\n")
+
+
+def _needs_enrichment(snippet: str) -> bool:
+    """Whether *snippet* is empty/whitespace or one of Semgrep's
+    'snippet unavailable' placeholders."""
+    if not snippet or not snippet.strip():
+        return True
+    lowered = snippet.lower()
+    return any(marker in lowered for marker in _EMPTY_SNIPPET_MARKERS)
+
 
 class StaticAnalysisStage:
     """Execute Semgrep and collect raw findings.
@@ -123,8 +159,24 @@ class StaticAnalysisStage:
 
         # ── 5. Convert to SemgrepFinding models ────────────────────
         findings: list[SemgrepFinding] = []
+        enriched_count = 0
         for result in raw_results:
             try:
+                raw_snippet = result.get("extra", {}).get("lines", "")
+
+                # Recover snippet from disk when Semgrep paywalled the rule
+                # (returns "requires login") or returned an empty block, so
+                # the triage agents get real context instead of a placeholder.
+                if _needs_enrichment(raw_snippet):
+                    recovered = _read_file_slice(
+                        result["path"],
+                        result["start"]["line"],
+                        result["end"]["line"],
+                    )
+                    if recovered:
+                        raw_snippet = recovered
+                        enriched_count += 1
+
                 finding = SemgrepFinding(
                     check_id=result["check_id"],
                     path=result["path"],
@@ -135,12 +187,19 @@ class StaticAnalysisStage:
                     message=result.get("extra", {}).get("message", ""),
                     severity=result.get("extra", {}).get("severity", "WARNING"),
                     metadata=result.get("extra", {}).get("metadata", {}),
-                    code_snippet=result.get("extra", {}).get("lines", ""),
+                    code_snippet=raw_snippet,
                 )
                 findings.append(finding)
             except (KeyError, TypeError) as exc:
                 logger.warning("Skipping malformed Semgrep result: %s", exc)
                 continue
+
+        if enriched_count:
+            logger.info(
+                "Recovered code snippet from disk for %d findings "
+                "(Semgrep returned a placeholder)",
+                enriched_count,
+            )
 
         # ── 6. Log summary ──────────────────────────────────────────
         severity_counts = Counter(f.severity.upper() for f in findings)

@@ -59,6 +59,16 @@ class OpenRouterAgent(BaseAgent):
             async with self.concurrency_semaphore:
                 prompt = self._build_analysis_prompt(finding_data, code_context)
                 try:
+                    # Note: we intentionally do NOT pass
+                    # response_format={"type": "json_object"}. That is
+                    # OpenAI's strict JSON-mode and is unreliable on most
+                    # community models served via OpenRouter (notably the
+                    # free `openai/gpt-oss-20b:free`) — when the model
+                    # cannot honour the constraint the router returns 200
+                    # OK with an empty `content`, which then fails the
+                    # parser. The user prompt already mandates JSON-only
+                    # output and BaseAgent._extract_json tolerates fences,
+                    # so this fallback path is sufficient.
                     response = await self.client.chat.completions.create(
                         model=self.model,
                         messages=[
@@ -72,7 +82,6 @@ class OpenRouterAgent(BaseAgent):
                             },
                             {"role": "user", "content": prompt},
                         ],
-                        response_format={"type": "json_object"},
                         temperature=0.1,
                         max_tokens=1000,
                         extra_headers={
@@ -114,6 +123,8 @@ class OpenRouterAgent(BaseAgent):
             async with self.concurrency_semaphore:
                 prompt = self._build_fix_prompt(finding_data, code_context)
                 try:
+                    # See analyze_vulnerability above for why
+                    # response_format is omitted on this provider.
                     response = await self.client.chat.completions.create(
                         model=self.model,
                         messages=[
@@ -126,7 +137,6 @@ class OpenRouterAgent(BaseAgent):
                             },
                             {"role": "user", "content": prompt},
                         ],
-                        response_format={"type": "json_object"},
                         temperature=0.1,
                         max_tokens=1000,
                         extra_headers={
